@@ -80,6 +80,15 @@ Bluke includes **three controller profiles** that switch instantly without disco
 > **Playing PC Games on Steam?**
 > Bluke is recognized by Windows as a standard generic controller. Many modern Windows games require Xbox controller format. Enable **Steam Input** to play any PC game with Bluke. See [Troubleshooting: PC Games & Steam](#pc-games-ignore-the-controller).
 
+#### Macros
+Record a sequence of controller inputs once and replay it with a single tap: a fighting-game combo, a menu sequence, a repeated farming route.
+
+- **Record:** Tap **Macros** in the controller toolbar and choose **Record macro**. Play the moves; buttons, D-pad and both sticks are captured with their exact timing. Recording starts at your first input, so there is no need to rush. Tap the red **REC** button to finish, name the macro and save it. A recording can be up to 60 seconds long.
+- **Play:** Pick a macro from the **Macros** menu, or tap its **M1-M4** button on the controller. Tap the toolbar button (or the macro button) again to stop early. You can keep playing while a macro runs: its buttons are added to yours, and it only takes over a stick or the D-pad while it is moving it.
+- **Controller buttons:** When saving, tick *Show on the controller* to give the macro the next free M1-M4 button. In **Edit layout** the macro buttons can be moved and resized like the rest of the controller.
+- **Manage:** Hold the **Macros** button, or open **Settings > Controller**, to rename a macro, turn on **Loop** (repeat until you tap it again), change or remove its controller button, or delete it.
+- Playback stops on its own when Bluke goes to the background, the host disconnects, or the controller profile changes, and always ends with every button released.
+
 ---
 
 ### Multimedia Remote
@@ -121,7 +130,7 @@ Type on the computer with your phone's own keyboard app (Gboard, SwiftKey, and s
 ### Controls & Connection
 * **Quick-Cycle Choices:** Pick which layouts, themes, sounds, and controller modes appear when tapping toolbar buttons.
 * **Behavior:** Turn on phone volume button forwarding, or enable the experimental *Keep audio on this phone* setting.
-* **Controller Settings:** Set your default gamepad mode.
+* **Controller Settings:** Set your default gamepad mode, and rename, loop, reassign or delete controller macros.
 
 ### Support & Developer Options
 * Access in-app help, view open-source licenses, and test input response.

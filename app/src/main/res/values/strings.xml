@@ -511,4 +511,33 @@
     <string name="ui_composing_1_s">Composing: %1$s</string>
     <string name="ui_sending_1_d_keystrokes_to_go">Sending - %1$d keystrokes to go</string>
     <string name="ui_android" translatable="false">Android</string>
+    <!-- Controller macros -->
+    <string name="ui_macros">Macros</string>
+    <string name="ui_record_macro">Record macro</string>
+    <string name="ui_rec_s">REC %1$s</string>
+    <string name="ui_stop_recording">Stop recording</string>
+    <string name="ui_stop_macro">Stop macro</string>
+    <string name="ui_manage_macros">Manage macros</string>
+    <string name="ui_no_macros_yet">No macros yet</string>
+    <string name="ui_no_macros_yet_hint">On the controller, tap Macros, choose Record macro and play the moves. Tap REC when you are done.</string>
+    <string name="ui_save_macro">Save macro</string>
+    <string name="ui_edit_macro">Edit macro</string>
+    <string name="ui_macro_name">Name</string>
+    <string name="ui_macro_default_name">Macro %1$d</string>
+    <string name="ui_discard">Discard</string>
+    <string name="ui_show_on_the_controller_as_s">Show on the controller as %1$s</string>
+    <string name="ui_nothing_was_recorded">Nothing was recorded. Press buttons or move a stick while recording.</string>
+    <string name="ui_macro_limit_reached">Macro limit reached</string>
+    <string name="ui_macro_recording_stopped_at_the_d_second_limit">Recording stopped at the %1$d-second limit</string>
+    <string name="ui_loop">Loop</string>
+    <string name="ui_loop_until_stopped">Repeat until you tap it again</string>
+    <string name="ui_controller_button">Controller button</string>
+    <string name="ui_moves_s_away_from_s">Moves %1$s away from %2$s</string>
+    <string name="ui_play_macro_s">Play macro %1$s</string>
+    <string name="ui_macro_duration_s">%1$s s</string>
+    <string name="ui_macro_slot_label">M%1$d</string>
+    <plurals name="ui_macro_presses">
+        <item quantity="one">%1$d press</item>
+        <item quantity="other">%1$d presses</item>
+    </plurals>
 </resources>
