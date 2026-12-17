@@ -73,7 +73,6 @@ import dev.arnv.bluke.data.CYCLE_KEYBOARD_GEOMETRIES_PREFERENCE
 import dev.arnv.bluke.data.CYCLE_KEYBOARD_THEMES_PREFERENCE
 import dev.arnv.bluke.data.KEYBOARD_GEOMETRY_PREFERENCE
 import dev.arnv.bluke.data.KeyboardThemeRepository
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import dev.arnv.bluke.KeyboardSettingsActivity
@@ -497,80 +496,41 @@ fun HomeScreen(
     var isRecordingKeyboardMacro by remember { mutableStateOf(false) }
     var keyboardMacroRecordedMillis by remember { mutableLongStateOf(0L) }
     var pendingKeyboardMacro by remember { mutableStateOf<List<KeyboardMacroEvent>?>(null) }
-    var playingKeyboardMacroId by remember { mutableStateOf<String?>(null) }
-    var keyboardMacroJob by remember { mutableStateOf<Job?>(null) }
+    // Playback runs app-wide, so a macro carries on in the background.
+    val macroPlayer = rememberMacroPlayer(btManager)
+    val playingMacro by macroPlayer.playing.collectAsState()
+    val playingKeyboardMacroId = (playingMacro as? KeyboardMacro)?.id
     // Keys a playing macro holds, drawn pressed alongside the user's own.
-    val keyboardMacroKeys = remember { mutableStateListOf<Int>() }
-    val keyboardMacroOutput = remember(btManager) {
-        KeyboardMacroOutput(
-            // Only keys that reached the host count; Fn and its layer stay on the phone.
-            isHeldByUser = { keyCode ->
-                keyCode in activePressedKeys &&
-                    keyCode != KeyboardLayouts.KEY_FN &&
-                    keyCode !in fnConsumedKeys &&
-                    !(keyCode == KeyboardLayouts.KEY_SPACE && layoutCycleSpaceActive)
-            },
-            sendKey = btManager::sendKey,
-        )
+    val keyboardMacroKeys by macroPlayer.keyboardKeys.collectAsState()
+    val requestMacroNotifications = rememberMacroNotificationPermissionRequest()
+    // Only keys that reached the host count; Fn and its layer stay on the phone.
+    val userHoldsKeyboardKey: (Int) -> Boolean = { keyCode ->
+        keyCode in activePressedKeys &&
+            keyCode != KeyboardLayouts.KEY_FN &&
+            keyCode !in fnConsumedKeys &&
+            !(keyCode == KeyboardLayouts.KEY_SPACE && layoutCycleSpaceActive)
     }
     // While Fn is held, keys 1-4 show the name of the macro they play.
     val keyboardMacroFnLegends = keyboardMacros.mapNotNull { macro ->
         macro.slot?.let { slot -> keyboardMacroFnKeyForSlot(slot) to macro.name.take(6) }
     }.toMap()
 
-    fun syncKeyboardMacroKeys() {
-        val held = keyboardMacroOutput.heldKeys
-        if (keyboardMacroKeys.toList() != held) {
-            keyboardMacroKeys.clear()
-            keyboardMacroKeys.addAll(held)
-        }
+    // A playing macro keeps the screen awake.
+    DisposableEffect(view, playingMacro != null) {
+        view.keepScreenOn = playingMacro != null
+        onDispose { view.keepScreenOn = false }
     }
 
     fun stopKeyboardMacro() {
-        val job = keyboardMacroJob
-        keyboardMacroJob = null
-        playingKeyboardMacroId = null
-        job?.cancel()
-        // Let go of whatever the macro was holding right away.
-        keyboardMacroOutput.releaseAll()
-        syncKeyboardMacroKeys()
-    }
-
-    fun playKeyboardMacro(macro: KeyboardMacro) {
-        stopKeyboardMacro()
-        if (isRecordingKeyboardMacro || macro.events.isEmpty()) return
-        playingKeyboardMacroId = macro.id
-        keyboardMacroJob = macroScope.launch {
-            val self = coroutineContext[Job]
-            try {
-                playMacroTimeline(
-                    items = macro.events,
-                    timeOf = KeyboardMacroEvent::atMillis,
-                    loop = macro.loop,
-                    clock = SystemClock::uptimeMillis,
-                    waitUntil = { at ->
-                        val wait = at - SystemClock.uptimeMillis()
-                        if (wait > 0) delay(wait)
-                    },
-                    emit = { event ->
-                        keyboardMacroOutput.apply(event)
-                        syncKeyboardMacroKeys()
-                    },
-                )
-            } finally {
-                // Stop or a newer macro may already own playback; only clean up this run.
-                if (keyboardMacroJob === self) {
-                    keyboardMacroJob = null
-                    playingKeyboardMacroId = null
-                    keyboardMacroOutput.releaseAll()
-                    syncKeyboardMacroKeys()
-                }
-            }
-        }
+        if (macroPlayer.playing.value is KeyboardMacro) macroPlayer.stop()
     }
 
     fun triggerKeyboardMacro(macro: KeyboardMacro) {
-        if (playingKeyboardMacroId == macro.id) stopKeyboardMacro() else playKeyboardMacro(macro)
+        if (macroPlayer.isPlaying(macro.id)) {
+            macroPlayer.stop()
+        } else if (!isRecordingKeyboardMacro) {
+            macroPlayer.play(macro)
+        }
     }
 
     fun finishKeyboardMacroRecording(reachedLimit: Boolean, quiet: Boolean) {
@@ -629,27 +589,34 @@ fun HomeScreen(
             delay(100L)
         }
     }
-    // Macros only run while the keyboard is on screen and a host is connected.
+    // Leaving the keyboard for another screen stops its macro. When the app itself is
+    // closed or backgrounded, the macro keeps playing until stopped.
     val keyboardPlateShown = isKeyboardActive && launchMode == InputMode.KEYBOARD.id
-    LaunchedEffect(keyboardPlateShown, isConnected) {
-        if (!keyboardPlateShown || !isConnected) stopKeyboardMacro()
-        if (!keyboardPlateShown && isRecordingKeyboardMacro) {
-            finishKeyboardMacroRecording(reachedLimit = false, quiet = true)
+    var keyboardPlateWasShown by remember { mutableStateOf(keyboardPlateShown) }
+    LaunchedEffect(keyboardPlateShown) {
+        if (keyboardPlateWasShown && !keyboardPlateShown) {
+            stopKeyboardMacro()
+            if (isRecordingKeyboardMacro) finishKeyboardMacroRecording(reachedLimit = false, quiet = true)
         }
+        keyboardPlateWasShown = keyboardPlateShown
     }
-    DisposableEffect(lifecycleOwner) {
+    // Playback only needs to know what the user holds while the keyboard is on screen.
+    DisposableEffect(lifecycleOwner, macroPlayer, keyboardPlateShown) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP) {
-                stopKeyboardMacro()
-                if (isRecordingKeyboardMacro) finishKeyboardMacroRecording(reachedLimit = false, quiet = true)
+            when (event) {
+                Lifecycle.Event.ON_START ->
+                    macroPlayer.setKeyboardUserKeys(if (keyboardPlateShown) userHoldsKeyboardKey else null)
+                Lifecycle.Event.ON_STOP -> {
+                    macroPlayer.setKeyboardUserKeys(null)
+                    if (isRecordingKeyboardMacro) finishKeyboardMacroRecording(reachedLimit = false, quiet = true)
+                }
+                else -> Unit
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
-            val job = keyboardMacroJob
-            keyboardMacroJob = null
-            job?.cancel()
+            macroPlayer.setKeyboardUserKeys(null)
         }
     }
 
@@ -677,6 +644,7 @@ fun HomeScreen(
                     }
                 }
                 pendingKeyboardMacro = null
+                requestMacroNotifications()
             },
             onDiscard = { pendingKeyboardMacro = null },
         )
@@ -810,7 +778,7 @@ fun HomeScreen(
             activePressedKeys.remove(keyCode)
             soundSynth.playRelease(keyCode)
             // A key the playing macro still holds stays down until the macro lets go of it.
-            if (!keyboardMacroOutput.holds(keyCode)) btManager.sendKey(keyCode, false)
+            if (!macroPlayer.holdsKeyboardKey(keyCode)) btManager.sendKey(keyCode, false)
             recordKeyboardMacroKey(keyCode, false)
             applyPendingCharacterLayoutIfReleased()
         }

@@ -66,7 +66,6 @@ import dev.arnv.bluke.bluetooth.GamepadDpadOutputMode
 import dev.arnv.bluke.bluetooth.GamepadModeSwitchState
 import dev.arnv.bluke.data.LayoutRepository
 import dev.arnv.bluke.data.MacroRepository
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -507,25 +506,17 @@ fun GamepadView(
     var isRecordingMacro by remember { mutableStateOf(false) }
     var macroRecordedMillis by remember { mutableLongStateOf(0L) }
     var pendingMacroFrames by remember { mutableStateOf<List<GamepadMacroFrame>?>(null) }
-    var macroOutput by remember { mutableStateOf<GamepadInputState?>(null) }
-    var playingMacroId by remember { mutableStateOf<String?>(null) }
-    var macroPlaybackJob by remember { mutableStateOf<Job?>(null) }
+    // Playback runs app-wide, so a macro carries on in the background.
+    val macroPlayer = rememberMacroPlayer(btManager)
+    val playingMacro by macroPlayer.playing.collectAsState()
+    val playingMacroId = (playingMacro as? GamepadMacro)?.id
+    val requestMacroNotifications = rememberMacroNotificationPermissionRequest()
 
     val liveGamepadState = {
         GamepadInputState(buttonMask, dpadMask, leftStickX, leftStickY, rightStickX, rightStickY)
     }
-    // Every gamepad report goes through here, so a playing macro is layered over live input.
-    val sendGamepadOutput = {
-        val output = mergeGamepadInput(liveGamepadState(), macroOutput)
-        btManager.sendGamepadReport(
-            output.buttons,
-            output.dpad,
-            output.leftX,
-            output.leftY,
-            output.rightX,
-            output.rightY
-        )
-    }
+    // Every gamepad report goes through the player, so a playing macro is layered over live input.
+    val sendGamepadOutput = { macroPlayer.sendGamepad(liveGamepadState()) }
     val finishMacroRecording = { reachedLimit: Boolean, quiet: Boolean ->
         val frames = macroRecorder.stop()
         isRecordingMacro = false
@@ -590,7 +581,8 @@ fun GamepadView(
                 rightStickX = 0f
                 rightStickY = 0f
                 isGamepadDirty = false
-                btManager.sendGamepadReport(0, 0, 0f, 0f, 0f, 0f)
+                // Live input is released; a macro still playing in the background is kept.
+                macroPlayer.sendGamepad(GamepadInputState.NEUTRAL)
             }
         }
         inputLifecycleOwner.lifecycle.addObserver(observer)
@@ -598,7 +590,7 @@ fun GamepadView(
             inputLifecycleOwner.lifecycle.removeObserver(observer)
             // Do not leave the host with a sampled stick/button state after this UI and its
             // 8 ms ticker are disposed. Release reports are safety-critical and bypass sampling.
-            btManager.sendGamepadReport(0, 0, 0f, 0f, 0f, 0f)
+            macroPlayer.sendGamepad(GamepadInputState.NEUTRAL)
         }
     }
 
@@ -613,52 +605,13 @@ fun GamepadView(
     }
 
     val stopMacroPlayback = {
-        val job = macroPlaybackJob
-        macroPlaybackJob = null
-        playingMacroId = null
-        job?.cancel()
-        if (macroOutput != null) {
-            // Release whatever the macro was holding right away; live input stays as it is.
-            macroOutput = null
-            sendGamepadOutput()
-        }
-        Unit
+        if (macroPlayer.playing.value is GamepadMacro) macroPlayer.stop()
     }
     val playMacro = { macro: GamepadMacro ->
-        stopMacroPlayback()
-        if (!isRecordingMacro && !modeSwitchBusy && macro.frames.isNotEmpty()) {
-            playingMacroId = macro.id
-            macroPlaybackJob = scope.launch {
-                val self = coroutineContext[Job]
-                try {
-                    playGamepadMacro(
-                        frames = macro.frames,
-                        loop = macro.loop,
-                        clock = SystemClock::uptimeMillis,
-                        waitUntil = { at ->
-                            val wait = at - SystemClock.uptimeMillis()
-                            if (wait > 0) delay(wait)
-                        },
-                        emit = { state ->
-                            macroOutput = state
-                            sendGamepadOutput()
-                        },
-                    )
-                } finally {
-                    // Stop or a newer macro may already own playback; only clean up this run.
-                    if (macroPlaybackJob === self) {
-                        macroPlaybackJob = null
-                        playingMacroId = null
-                        macroOutput = null
-                        sendGamepadOutput()
-                    }
-                }
-            }
-        }
-        Unit
+        if (!isRecordingMacro && !modeSwitchBusy) macroPlayer.play(macro)
     }
     val triggerMacro = { macro: GamepadMacro ->
-        if (playingMacroId == macro.id) stopMacroPlayback() else playMacro(macro)
+        if (macroPlayer.isPlaying(macro.id)) macroPlayer.stop() else playMacro(macro)
         triggerVibration(20)
     }
     val startMacroRecording = {
@@ -686,26 +639,27 @@ fun GamepadView(
             delay(100L.milliseconds)
         }
     }
-    LaunchedEffect(modeSwitchBusy, isConnected) {
-        if (modeSwitchBusy || !isConnected) stopMacroPlayback()
+    LaunchedEffect(modeSwitchBusy) {
+        if (modeSwitchBusy) stopMacroPlayback()
         // The mode switch drops live input without going through transmitGamepadState.
         if (modeSwitchBusy && isRecordingMacro) macroRecorder.capture(GamepadInputState.NEUTRAL)
     }
-    // Registered after the input effect above, so on leaving the screen this stops playback
-    // before that effect sends the final all-released report.
+    // Registered after the input effect above, so it runs first when the screen goes away.
     DisposableEffect(inputLifecycleOwner) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
-            if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP) {
-                stopMacroPlayback()
-                if (isRecordingMacro) finishMacroRecording(false, true)
+            // A playing macro carries on in the background; only a recording ends here.
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP && isRecordingMacro) {
+                finishMacroRecording(false, true)
             }
         }
         inputLifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
             inputLifecycleOwner.lifecycle.removeObserver(observer)
-            val job = macroPlaybackJob
-            macroPlaybackJob = null
-            job?.cancel()
+            // Leaving the controller for another screen stops its macro. When the app itself
+            // is closed or backgrounded, the macro keeps playing until stopped.
+            if (inputLifecycleOwner.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) {
+                stopMacroPlayback()
+            }
         }
     }
 
@@ -737,6 +691,7 @@ fun GamepadView(
                 }
                 pendingMacroFrames = null
                 triggerVibration(30)
+                requestMacroNotifications()
             },
             onDiscard = { pendingMacroFrames = null },
         )

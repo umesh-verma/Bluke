@@ -541,6 +541,7 @@
     <string name="ui_fn_shortcut">Fn shortcut</string>
     <string name="ui_macro_fn_slot_label">Fn+%1$d</string>
     <string name="ui_play_with_s">Play with %1$s</string>
+    <string name="ui_playing_macro_s">Playing macro: %1$s</string>
     <plurals name="ui_macro_presses">
         <item quantity="one">%1$d press</item>
         <item quantity="other">%1$d presses</item>

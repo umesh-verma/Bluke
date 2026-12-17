@@ -56,7 +56,7 @@ Record a run of keystrokes once and replay it with one tap: a shortcut sequence,
 - **Play:** Pick a macro from the **Macros** menu. Tap the toolbar button again to stop early. You can keep typing while a macro plays; the keys it holds are shown pressed on the keyboard.
 - **Fn shortcuts:** When saving, tick *Play with Fn+1* to give the macro the next free shortcut. Then hold **Fn** and press **1-4** to play it; the key shows the macro's name while Fn is held. Every layout except Classic 75% has an Fn key.
 - **Manage:** Hold the **Macros** button, or open **Settings > Keyboard**, to rename a macro, turn on **Loop**, change or remove its Fn shortcut, or delete it.
-- Playback stops when you leave the keyboard, Bluke goes to the background or the host disconnects, and always ends with every key released.
+- **Background play:** A playing macro keeps the screen awake, and keeps going if you switch apps, lock the phone or close Bluke while the host stays connected. Stop it from the **Stop** button in Bluke's notification, or from the Macros button. It stops on its own when you switch to another Bluke mode or the host disconnects, and always ends with every key released.
 
 ---
 
@@ -96,7 +96,7 @@ Record a sequence of controller inputs once and replay it with a single tap: a f
 - **Play:** Pick a macro from the **Macros** menu, or tap its **M1-M4** button on the controller. Tap the toolbar button (or the macro button) again to stop early. You can keep playing while a macro runs: its buttons are added to yours, and it only takes over a stick or the D-pad while it is moving it.
 - **Controller buttons:** When saving, tick *Show on the controller* to give the macro the next free M1-M4 button. In **Edit layout** the macro buttons can be moved and resized like the rest of the controller.
 - **Manage:** Hold the **Macros** button, or open **Settings > Controller**, to rename a macro, turn on **Loop** (repeat until you tap it again), change or remove its controller button, or delete it.
-- Playback stops on its own when Bluke goes to the background, the host disconnects, or the controller profile changes, and always ends with every button released.
+- **Background play:** A playing macro keeps the screen awake, and keeps going if you switch apps, lock the phone or close Bluke while the host stays connected. Stop it from the **Stop** button in Bluke's notification, or from the Macros button. It stops on its own when you switch to another Bluke mode, the host disconnects or the controller profile changes, and always ends with every button released.
 
 ---
 

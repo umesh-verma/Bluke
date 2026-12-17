@@ -4,6 +4,7 @@ import android.app.Application
 import android.app.Activity
 import android.os.Bundle
 import dev.arnv.bluke.bluetooth.BluetoothKeyboardManager
+import dev.arnv.bluke.ui.MacroPlayer
 import dev.arnv.bluke.utils.DeveloperLogManager
 
 class BlukeApplication : Application() {
@@ -11,6 +12,9 @@ class BlukeApplication : Application() {
         BluetoothKeyboardManager(applicationContext)
     }
     val bluetoothKeyboardManager: BluetoothKeyboardManager by bluetoothKeyboardManagerDelegate
+
+    /** Plays macros app-wide, so they carry on while Bluke is in the background. */
+    internal val macroPlayer: MacroPlayer by lazy { MacroPlayer(applicationContext, bluetoothKeyboardManager) }
 
     override fun onCreate() {
         super.onCreate()

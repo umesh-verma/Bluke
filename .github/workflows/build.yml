@@ -41,11 +41,15 @@ jobs:
           echo "version=$VERSION" >> $GITHUB_OUTPUT
           echo "Version extracted: $VERSION"
 
+      - name: Name Debug APK
+        run: cp app/build/outputs/apk/debug/app-debug.apk "bluke-debug-${{ steps.get_version.outputs.version }}.apk"
+
+      # Uploaded as-is (not zipped), so the artifact downloads as an installable .apk.
       - name: Upload Debug APK Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
-          name: bluke-debug-${{ steps.get_version.outputs.version }}
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: bluke-debug-${{ steps.get_version.outputs.version }}.apk
+          archive: false
 
   release:
     name: Build & Publish Release

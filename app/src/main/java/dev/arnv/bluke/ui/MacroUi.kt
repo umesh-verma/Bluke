@@ -1,6 +1,11 @@
 package dev.arnv.bluke.ui
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -57,10 +62,38 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import androidx.core.content.edit
 import dev.arnv.bluke.R
 import dev.arnv.bluke.data.MacroRepository
 import kotlinx.coroutines.launch
 import java.util.Locale
+
+private const val ASKED_MACRO_NOTIFICATIONS_PREFERENCE = "asked_macro_notification_permission"
+
+/**
+ * Returns a function that asks once, on Android 13 and later, to show notifications, so a
+ * macro playing in the background shows its Stop button. Called after a macro is saved.
+ */
+@Composable
+internal fun rememberMacroNotificationPermissionRequest(): () -> Unit {
+    val context = LocalContext.current
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    return remember(context, launcher) {
+        {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+                PackageManager.PERMISSION_GRANTED
+            ) {
+                val preferences = context.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
+                if (!preferences.getBoolean(ASKED_MACRO_NOTIFICATIONS_PREFERENCE, false)) {
+                    preferences.edit { putBoolean(ASKED_MACRO_NOTIFICATIONS_PREFERENCE, true) }
+                    launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+            }
+        }
+    }
+}
 
 private val RecordRed = Color(0xFFE53935)
 private val PlayingAmber = Color(0xFFFFB300)

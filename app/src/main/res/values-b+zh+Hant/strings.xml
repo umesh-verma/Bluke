@@ -541,6 +541,7 @@
     <string name="ui_fn_shortcut">Fn 快速鍵</string>
     <string name="ui_macro_fn_slot_label">Fn+%1$d</string>
     <string name="ui_play_with_s">使用 %1$s 播放</string>
+    <string name="ui_playing_macro_s">正在播放巨集：%1$s</string>
     <plurals name="ui_macro_presses">
         <item quantity="other">%1$d 次按鍵</item>
     </plurals>
