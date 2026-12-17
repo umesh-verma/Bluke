@@ -76,7 +76,6 @@ import dev.arnv.bluke.data.KeyboardThemeRepository
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import android.os.SystemClock
 import dev.arnv.bluke.KeyboardSettingsActivity
 import dev.arnv.bluke.data.MacroRepository
 import java.util.UUID
