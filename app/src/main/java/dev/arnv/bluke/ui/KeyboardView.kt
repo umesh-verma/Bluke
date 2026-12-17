@@ -26,6 +26,8 @@ fun KeyboardView(
     isNumLockActive: Boolean,
     isScrollLockActive: Boolean,
     isFnActive: Boolean = false,
+    /** Legends shown on keys while Fn is held, such as the macro Fn+1 plays. */
+    fnMacroLegends: Map<Int, String> = emptyMap(),
     keySensitivity: Float = 6f,
     selectedStyleId: String? = null,
     onKeySelected: ((KeyLayoutInfo) -> Unit)? = null,
@@ -172,7 +174,7 @@ fun KeyboardView(
                     } else {
                         key.legend
                     }
-                    val fnLegend = if (isFnActive) fnLegendForKey(key.keyCode) else null
+                    val fnLegend = if (isFnActive) fnMacroLegends[key.keyCode] ?: fnLegendForKey(key.keyCode) else null
                     val displayLegend = fnLegend ?: baseDisplayLegend
                     val displayShiftedLegend = if (fnLegend == null) key.shiftedLegend else ""
 

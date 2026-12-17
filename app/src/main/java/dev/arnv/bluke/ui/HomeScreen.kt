@@ -74,6 +74,10 @@ import dev.arnv.bluke.data.CYCLE_KEYBOARD_THEMES_PREFERENCE
 import dev.arnv.bluke.data.KEYBOARD_GEOMETRY_PREFERENCE
 import dev.arnv.bluke.data.KeyboardThemeRepository
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import dev.arnv.bluke.KeyboardSettingsActivity
+import dev.arnv.bluke.data.MacroRepository
+import java.util.UUID
 
 @SuppressLint("MissingPermission")
 @OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
@@ -484,6 +488,168 @@ fun HomeScreen(
         }
     }
 
+    // ── Keyboard macros ──
+    val macroScope = rememberCoroutineScope()
+    val macroRepository = remember(context) { MacroRepository(context) }
+    val keyboardMacros by macroRepository.keyboardMacros.collectAsState(initial = emptyList())
+    val keyboardMacroRecorder = remember { KeyboardMacroRecorder(SystemClock::uptimeMillis) }
+    var isRecordingKeyboardMacro by remember { mutableStateOf(false) }
+    var keyboardMacroRecordedMillis by remember { mutableLongStateOf(0L) }
+    var pendingKeyboardMacro by remember { mutableStateOf<List<KeyboardMacroEvent>?>(null) }
+    // Playback runs app-wide, so a macro carries on in the background.
+    val macroPlayer = rememberMacroPlayer(btManager)
+    val playingMacro by macroPlayer.playing.collectAsState()
+    val playingKeyboardMacroId = (playingMacro as? KeyboardMacro)?.id
+    // Keys a playing macro holds, drawn pressed alongside the user's own.
+    val keyboardMacroKeys by macroPlayer.keyboardKeys.collectAsState()
+    val requestMacroNotifications = rememberMacroNotificationPermissionRequest()
+    // Only keys that reached the host count; Fn and its layer stay on the phone.
+    val userHoldsKeyboardKey: (Int) -> Boolean = { keyCode ->
+        keyCode in activePressedKeys &&
+            keyCode != KeyboardLayouts.KEY_FN &&
+            keyCode !in fnConsumedKeys &&
+            !(keyCode == KeyboardLayouts.KEY_SPACE && layoutCycleSpaceActive)
+    }
+    // While Fn is held, keys 1-4 show the name of the macro they play.
+    val keyboardMacroFnLegends = keyboardMacros.mapNotNull { macro ->
+        macro.slot?.let { slot -> keyboardMacroFnKeyForSlot(slot) to macro.name.take(6) }
+    }.toMap()
+
+    // A playing macro keeps the screen awake.
+    DisposableEffect(view, playingMacro != null) {
+        view.keepScreenOn = playingMacro != null
+        onDispose { view.keepScreenOn = false }
+    }
+
+    fun stopKeyboardMacro() {
+        if (macroPlayer.playing.value is KeyboardMacro) macroPlayer.stop()
+    }
+
+    fun triggerKeyboardMacro(macro: KeyboardMacro) {
+        if (macroPlayer.isPlaying(macro.id)) {
+            macroPlayer.stop()
+        } else if (!isRecordingKeyboardMacro) {
+            macroPlayer.play(macro)
+        }
+    }
+
+    fun finishKeyboardMacroRecording(reachedLimit: Boolean, quiet: Boolean) {
+        val events = keyboardMacroRecorder.stop()
+        isRecordingKeyboardMacro = false
+        keyboardMacroRecordedMillis = 0L
+        if (events.isNotEmpty()) {
+            pendingKeyboardMacro = events
+            if (reachedLimit) {
+                android.widget.Toast.makeText(
+                    context,
+                    resourceContext.getString(R.string.ui_macro_recording_full),
+                    android.widget.Toast.LENGTH_SHORT
+                ).show()
+            }
+        } else if (!quiet) {
+            android.widget.Toast.makeText(
+                context,
+                resourceContext.getString(R.string.ui_nothing_was_recorded_type_some_keys),
+                android.widget.Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
+
+    fun startKeyboardMacroRecording() {
+        stopKeyboardMacro()
+        if (keyboardMacros.size >= MACRO_MAX_COUNT) {
+            android.widget.Toast.makeText(
+                context,
+                resourceContext.getString(R.string.ui_macro_limit_reached),
+                android.widget.Toast.LENGTH_SHORT
+            ).show()
+            return
+        }
+        keyboardMacroRecorder.start()
+        keyboardMacroRecordedMillis = 0L
+        isRecordingKeyboardMacro = true
+        if (isHapticsEnabled) {
+            view.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+        }
+    }
+
+    fun recordKeyboardMacroKey(keyCode: Int, pressed: Boolean) {
+        if (isRecordingKeyboardMacro && !keyboardMacroRecorder.capture(keyCode, pressed)) {
+            finishKeyboardMacroRecording(reachedLimit = true, quiet = false)
+        }
+    }
+
+    LaunchedEffect(isRecordingKeyboardMacro) {
+        while (isRecordingKeyboardMacro) {
+            keyboardMacroRecordedMillis = keyboardMacroRecorder.elapsedMillis()
+            if (keyboardMacroRecorder.isFull) {
+                finishKeyboardMacroRecording(reachedLimit = true, quiet = false)
+                break
+            }
+            delay(100L)
+        }
+    }
+    // Leaving the keyboard for another screen stops its macro. When the app itself is
+    // closed or backgrounded, the macro keeps playing until stopped.
+    val keyboardPlateShown = isKeyboardActive && launchMode == InputMode.KEYBOARD.id
+    var keyboardPlateWasShown by remember { mutableStateOf(keyboardPlateShown) }
+    LaunchedEffect(keyboardPlateShown) {
+        if (keyboardPlateWasShown && !keyboardPlateShown) {
+            stopKeyboardMacro()
+            if (isRecordingKeyboardMacro) finishKeyboardMacroRecording(reachedLimit = false, quiet = true)
+        }
+        keyboardPlateWasShown = keyboardPlateShown
+    }
+    // Playback only needs to know what the user holds while the keyboard is on screen.
+    DisposableEffect(lifecycleOwner, macroPlayer, keyboardPlateShown) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START ->
+                    macroPlayer.setKeyboardUserKeys(if (keyboardPlateShown) userHoldsKeyboardKey else null)
+                Lifecycle.Event.ON_STOP -> {
+                    macroPlayer.setKeyboardUserKeys(null)
+                    if (isRecordingKeyboardMacro) finishKeyboardMacroRecording(reachedLimit = false, quiet = true)
+                }
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            macroPlayer.setKeyboardUserKeys(null)
+        }
+    }
+
+    pendingKeyboardMacro?.let { events ->
+        val freeSlot = firstFreeMacroSlot(keyboardMacros)
+        SaveMacroDialog(
+            summary = macroSummary(
+                resourceContext,
+                KeyboardMacro("", "", events),
+                showPresses = true,
+                slotLabel = { slot -> keyboardMacroSlotLabel(resourceContext, slot) }
+            ),
+            defaultName = nextMacroName(keyboardMacros.map { it.name }) { number ->
+                resourceContext.getString(R.string.ui_macro_default_name, number)
+            },
+            slotOffer = freeSlot?.let { slot ->
+                resourceContext.getString(R.string.ui_play_with_s, keyboardMacroSlotLabel(resourceContext, slot))
+            },
+            onSave = { name, useSlot ->
+                val macro = KeyboardMacro(id = UUID.randomUUID().toString(), name = name, events = events)
+                macroScope.launch {
+                    macroRepository.updateKeyboard { current ->
+                        if (current.size >= MACRO_MAX_COUNT) current
+                        else current + macro.copy(slot = if (useSlot) firstFreeMacroSlot(current) else null)
+                    }
+                }
+                pendingKeyboardMacro = null
+                requestMacroNotifications()
+            },
+            onDiscard = { pendingKeyboardMacro = null },
+        )
+    }
+
     // Process local screen-press inputs
     fun handleLocalKeyPress(keyCode: Int, isPress: Boolean) {
         fun applyPendingCharacterLayoutIfReleased() {
@@ -546,6 +712,24 @@ fun HomeScreen(
             return
         }
 
+        // Fn + 1-4 play the keyboard macros assigned to those shortcuts.
+        val fnMacro = if (isPress && isFnActive && !isRecordingKeyboardMacro) {
+            keyboardMacroSlotForFnKey(keyCode)?.let { slot -> keyboardMacros.firstOrNull { it.slot == slot } }
+        } else {
+            null
+        }
+        if (fnMacro != null) {
+            if (isHapticsEnabled) {
+                view.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_PRESS)
+            }
+            if (fnConsumedKeys.add(keyCode)) {
+                activePressedKeys.add(keyCode)
+                soundSynth.playPress(keyCode)
+                triggerKeyboardMacro(fnMacro)
+            }
+            return
+        }
+
         val fnControl = if (isPress && isFnActive) consumerControlForFnKey(keyCode) else null
         if (fnControl != null) {
             if (isHapticsEnabled) {
@@ -578,6 +762,7 @@ fun HomeScreen(
                 activePressedKeys.add(keyCode)
                 soundSynth.playPress(keyCode)
                 btManager.sendKey(keyCode, true)
+                recordKeyboardMacroKey(keyCode, true)
 
                 // Only toggle status indicators locally if we are disconnected OR in device-controlled mode.
                 // In Host-Controlled mode, we wait for the Host OS to send an LED Output Report (to ensure true sync).
@@ -592,7 +777,9 @@ fun HomeScreen(
         } else {
             activePressedKeys.remove(keyCode)
             soundSynth.playRelease(keyCode)
-            btManager.sendKey(keyCode, false)
+            // A key the playing macro still holds stays down until the macro lets go of it.
+            if (!macroPlayer.holdsKeyboardKey(keyCode)) btManager.sendKey(keyCode, false)
+            recordKeyboardMacroKey(keyCode, false)
             applyPendingCharacterLayoutIfReleased()
         }
     }
@@ -709,8 +896,10 @@ fun HomeScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            // Left Section: Exit, Connection status and Reconnect Button
+                            // Left Section: Exit, Connection status and Reconnect Button.
+                            // Gives way to the right-hand buttons on narrow screens; the host name ellipsizes.
                             Row(
+                                modifier = Modifier.weight(1f, fill = false),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
@@ -800,7 +989,10 @@ fun HomeScreen(
                                     color = Color.White,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
-                                    fontFamily = FontFamily.SansSerif
+                                    fontFamily = FontFamily.SansSerif,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false)
                                 )
                                 
                                 // Reconnect Button
@@ -812,6 +1004,23 @@ fun HomeScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
+                                // 0. Macros: tap to record or play, tap again to stop; hold to manage.
+                                MacroToolbarButton(
+                                    macros = keyboardMacros,
+                                    isRecording = isRecordingKeyboardMacro,
+                                    recordedMillis = keyboardMacroRecordedMillis,
+                                    playingMacroId = playingKeyboardMacroId,
+                                    slotLabel = { slot -> keyboardMacroSlotLabel(resourceContext, slot) },
+                                    onRecord = { startKeyboardMacroRecording() },
+                                    onStopRecording = { finishKeyboardMacroRecording(reachedLimit = false, quiet = false) },
+                                    onStopPlayback = { stopKeyboardMacro() },
+                                    onPlay = { macro -> triggerKeyboardMacro(macro) },
+                                    onManage = {
+                                        context.startActivity(Intent(context, KeyboardSettingsActivity::class.java))
+                                    },
+                                    modifier = Modifier.testTag("keyboard_macro_btn"),
+                                )
+
                                 // 1. Keyboard Status Lock LEDs Panel
                                 Row(
                                     modifier = Modifier
@@ -1119,12 +1328,17 @@ fun HomeScreen(
                                 geometry = selectedGeometry,
                                 theme = selectedKeyboardTheme,
                                 characterLayout = characterLayout,
-                                activePressedKeys = activePressedKeys,
+                                activePressedKeys = if (keyboardMacroKeys.isEmpty()) {
+                                    activePressedKeys
+                                } else {
+                                    activePressedKeys + keyboardMacroKeys
+                                },
                                 isConnected = isConnected,
                                 isCapsLockActive = isCapsLockActive,
                                 isNumLockActive = isNumLockActive,
                                 isScrollLockActive = isScrollLockActive,
                                 isFnActive = isFnActive,
+                                fnMacroLegends = keyboardMacroFnLegends,
                                 keySensitivity = keySensitivity,
                                 onKeyPressChange = { code, press -> handleLocalKeyPress(code, press) }
                             )

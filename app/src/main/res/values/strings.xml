@@ -528,7 +528,7 @@
     <string name="ui_show_on_the_controller_as_s">Show on the controller as %1$s</string>
     <string name="ui_nothing_was_recorded">Nothing was recorded. Press buttons or move a stick while recording.</string>
     <string name="ui_macro_limit_reached">Macro limit reached</string>
-    <string name="ui_macro_recording_stopped_at_the_d_second_limit">Recording stopped at the %1$d-second limit</string>
+    <string name="ui_macro_recording_full">Recording stopped because the macro is full</string>
     <string name="ui_loop">Loop</string>
     <string name="ui_loop_until_stopped">Repeat until you tap it again</string>
     <string name="ui_controller_button">Controller button</string>
@@ -536,6 +536,12 @@
     <string name="ui_play_macro_s">Play macro %1$s</string>
     <string name="ui_macro_duration_s">%1$s s</string>
     <string name="ui_macro_slot_label">M%1$d</string>
+    <string name="ui_nothing_was_recorded_type_some_keys">Nothing was recorded. Type some keys while recording.</string>
+    <string name="ui_no_keyboard_macros_yet_hint">On the keyboard, tap Macros, choose Record macro and type the keys. Tap REC when you are done. Hold Fn and press 1-4 to play a macro with a shortcut.</string>
+    <string name="ui_fn_shortcut">Fn shortcut</string>
+    <string name="ui_macro_fn_slot_label">Fn+%1$d</string>
+    <string name="ui_play_with_s">Play with %1$s</string>
+    <string name="ui_playing_macro_s">Playing macro: %1$s</string>
     <plurals name="ui_macro_presses">
         <item quantity="one">%1$d press</item>
         <item quantity="other">%1$d presses</item>

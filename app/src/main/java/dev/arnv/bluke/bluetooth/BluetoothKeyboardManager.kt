@@ -1702,6 +1702,35 @@ class BluetoothKeyboardManager(private val context: Context) {
         }
     }
 
+    /** Drops input reports that are queued but not sent yet. */
+    fun discardPendingInputReports() {
+        connectionEpoch.incrementAndGet()
+    }
+
+    /**
+     * Replaces every held keyboard key with [keyCodes] in a single report, so keys that
+     * stay down are never released in between (a macro playing on in the background).
+     */
+    @SuppressLint("MissingPermission")
+    fun setHeldKeyboardKeys(keyCodes: Collection<Int>) {
+        val report = ByteArray(8)
+        synchronized(activeKeys) {
+            activeModifiers = 0
+            activeKeys.fill(0)
+            var slot = 0
+            for (keyCode in keyCodes) {
+                if (keyCode in 0xE0..0xE7) {
+                    activeModifiers = activeModifiers or (1 shl (keyCode - 0xE0))
+                } else if (slot < activeKeys.size) {
+                    activeKeys[slot++] = keyCode.toByte()
+                }
+            }
+            report[0] = activeModifiers.toByte()
+            activeKeys.copyInto(report, destinationOffset = 2)
+        }
+        _connectedDevice.value?.let { submitReport(it, reportId, report) }
+    }
+
     /** Release input without tearing down the Bluetooth session when its UI leaves foreground. */
     fun releaseAllInputs() {
         connectionEpoch.incrementAndGet() // Discard held-input reports that have not been sent yet.

@@ -44,7 +44,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
+import dev.arnv.bluke.data.MacroRepository
 import dev.arnv.bluke.ui.HOST_LAYOUT_PREFERENCE
+import dev.arnv.bluke.ui.KeyboardMacroSettingsSection
 import dev.arnv.bluke.ui.HostLayouts
 import dev.arnv.bluke.ui.ImeKeyBar
 import dev.arnv.bluke.ui.ImeKeyBarEditorDialog
@@ -78,6 +80,7 @@ class KeyboardSettingsActivity : BlukeActivity() {
                 }
                 var keyBarRows by remember { mutableStateOf(ImeKeyBar.load(preferences)) }
                 var dialog by remember { mutableStateOf<KeyboardDialog?>(null) }
+                val macroRepository = remember { MacroRepository(applicationContext) }
                 val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
                 Scaffold(
@@ -162,6 +165,7 @@ class KeyboardSettingsActivity : BlukeActivity() {
                                 ),
                             ),
                         )
+                        KeyboardMacroSettingsSection(macroRepository)
                         SettingsCardGroup(
                             title = resourceContext.getString(R.string.ui_phone_keyboard),
                             items = listOf(

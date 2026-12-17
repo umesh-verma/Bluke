@@ -118,7 +118,8 @@ class MainActivity : BlukeActivity(), RemoteVolumeKeyHost {
 
     override fun onStop() {
         if (::btManager.isInitialized) {
-            btManager.releaseAllInputs()
+            // Lets go of everything the user was touching; a playing macro carries on.
+            (application as BlukeApplication).macroPlayer.releaseUserInputs()
             if (!btManager.isAppVisible() && btManager.connectedDevice.value == null && !btManager.hasPendingConnection.value) {
                 stopService(android.content.Intent(this, BluetoothSessionService::class.java))
             }
