@@ -536,6 +536,11 @@
     <string name="ui_play_macro_s">Play macro %1$s</string>
     <string name="ui_macro_duration_s">%1$s s</string>
     <string name="ui_macro_slot_label">M%1$d</string>
+    <string name="ui_nothing_was_recorded_type_some_keys">Nothing was recorded. Type some keys while recording.</string>
+    <string name="ui_no_keyboard_macros_yet_hint">On the keyboard, tap Macros, choose Record macro and type the keys. Tap REC when you are done. Hold Fn and press 1-4 to play a macro with a shortcut.</string>
+    <string name="ui_fn_shortcut">Fn shortcut</string>
+    <string name="ui_macro_fn_slot_label">Fn+%1$d</string>
+    <string name="ui_play_with_s">Play with %1$s</string>
     <plurals name="ui_macro_presses">
         <item quantity="one">%1$d press</item>
         <item quantity="other">%1$d presses</item>

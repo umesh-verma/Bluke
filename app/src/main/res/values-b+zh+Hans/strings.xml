@@ -536,6 +536,11 @@
     <string name="ui_play_macro_s">播放宏 %1$s</string>
     <string name="ui_macro_duration_s">%1$s 秒</string>
     <string name="ui_macro_slot_label">M%1$d</string>
+    <string name="ui_nothing_was_recorded_type_some_keys">未录制到任何操作。录制时请按下一些按键。</string>
+    <string name="ui_no_keyboard_macros_yet_hint">在键盘界面点按“宏”，选择“录制宏”并输入按键，结束时点按“录制”。按住 Fn 再按 1-4 可通过快捷键播放宏。</string>
+    <string name="ui_fn_shortcut">Fn 快捷键</string>
+    <string name="ui_macro_fn_slot_label">Fn+%1$d</string>
+    <string name="ui_play_with_s">使用 %1$s 播放</string>
     <plurals name="ui_macro_presses">
         <item quantity="other">%1$d 次按键</item>
     </plurals>

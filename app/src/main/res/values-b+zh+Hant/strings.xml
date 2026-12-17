@@ -536,6 +536,11 @@
     <string name="ui_play_macro_s">播放巨集 %1$s</string>
     <string name="ui_macro_duration_s">%1$s 秒</string>
     <string name="ui_macro_slot_label">M%1$d</string>
+    <string name="ui_nothing_was_recorded_type_some_keys">未錄製到任何操作。錄製時請按下一些按鍵。</string>
+    <string name="ui_no_keyboard_macros_yet_hint">在鍵盤畫面點按「巨集」，選擇「錄製巨集」並輸入按鍵，結束時點按「錄製」。按住 Fn 再按 1-4 可透過快速鍵播放巨集。</string>
+    <string name="ui_fn_shortcut">Fn 快速鍵</string>
+    <string name="ui_macro_fn_slot_label">Fn+%1$d</string>
+    <string name="ui_play_with_s">使用 %1$s 播放</string>
     <plurals name="ui_macro_presses">
         <item quantity="other">%1$d 次按鍵</item>
     </plurals>

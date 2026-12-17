@@ -1,7 +1,5 @@
 package dev.arnv.bluke.ui
 
-import java.net.URLDecoder
-import java.net.URLEncoder
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -12,12 +10,7 @@ import kotlin.math.roundToInt
 // Playback replays the same states on the same schedule and merges them with
 // whatever the player is doing live, so a stick can still be steered during a combo.
 
-/** On-screen macro buttons (M1-M4) a macro can be pinned to. */
-internal const val GAMEPAD_MACRO_SLOT_COUNT = 4
-internal const val GAMEPAD_MACRO_MAX_COUNT = 16
-internal const val GAMEPAD_MACRO_MAX_DURATION_MILLIS = 60_000L
 internal const val GAMEPAD_MACRO_MAX_FRAMES = 3_000
-internal const val GAMEPAD_MACRO_MAX_NAME_LENGTH = 32
 
 /**
  * Stick-only changes closer together than this are folded into one frame. Sticks
@@ -25,13 +18,6 @@ internal const val GAMEPAD_MACRO_MAX_NAME_LENGTH = 32
  * keeps a minute of stick movement small enough to store.
  */
 internal const val GAMEPAD_MACRO_STICK_SPACING_MILLIS = 16L
-
-/**
- * Pause between the end of one loop and the start of the next. A loop that ends by
- * releasing a button and restarts by pressing it again needs a visible gap, or games
- * that poll once per frame never see the release.
- */
-internal const val GAMEPAD_MACRO_LOOP_GAP_MILLIS = 50L
 
 private const val STICK_DEAD_ZONE = 0.02f
 private const val STICK_STORAGE_SCALE = 1000f
@@ -69,15 +55,15 @@ private fun quantizeStick(value: Float): Float =
 internal data class GamepadMacroFrame(val atMillis: Long, val state: GamepadInputState)
 
 internal data class GamepadMacro(
-    val id: String,
-    val name: String,
+    override val id: String,
+    override val name: String,
     val frames: List<GamepadMacroFrame>,
-    val loop: Boolean = false,
+    override val loop: Boolean = false,
     /** Index of the on-screen macro button (0 = M1), or null when not on the controller. */
-    val slot: Int? = null,
-) {
-    val durationMillis: Long get() = frames.lastOrNull()?.atMillis ?: 0L
-    val pressCount: Int get() = gamepadMacroPressCount(frames)
+    override val slot: Int? = null,
+) : SavedMacro {
+    override val durationMillis: Long get() = frames.lastOrNull()?.atMillis ?: 0L
+    override val pressCount: Int get() = gamepadMacroPressCount(frames)
 }
 
 /** Number of button and D-pad presses (rising edges) in a recording. */
@@ -132,7 +118,7 @@ internal class GamepadMacroRecorder(private val clock: () -> Long) {
 
     val isFull: Boolean
         get() = frames.size >= GAMEPAD_MACRO_MAX_FRAMES ||
-            elapsedMillis() >= GAMEPAD_MACRO_MAX_DURATION_MILLIS
+            elapsedMillis() >= MACRO_MAX_DURATION_MILLIS
 
     /**
      * Adds the controller's current state. Returns false when the recording has hit
@@ -169,7 +155,7 @@ internal class GamepadMacroRecorder(private val clock: () -> Long) {
         if (!isRecording) return emptyList()
         isRecording = false
         val origin = originAt ?: return emptyList()
-        val stoppedAt = (clock() - origin).coerceIn(0L, GAMEPAD_MACRO_MAX_DURATION_MILLIS)
+        val stoppedAt = (clock() - origin).coerceIn(0L, MACRO_MAX_DURATION_MILLIS)
         val result = normalizeGamepadMacroFrames(frames, stoppedAt)
         frames.clear()
         originAt = null
@@ -210,127 +196,50 @@ internal fun normalizeGamepadMacroFrames(
     return result
 }
 
-/**
- * Plays [frames] on their recorded schedule, emitting each state when it is due.
- * Waits are measured from the start of each pass rather than from the previous
- * frame, so timing does not drift over a long macro or many loops.
- */
+/** Plays a controller recording on its recorded schedule; see [playMacroTimeline]. */
 internal suspend fun playGamepadMacro(
     frames: List<GamepadMacroFrame>,
     loop: Boolean,
     clock: () -> Long,
     waitUntil: suspend (Long) -> Unit,
     emit: (GamepadInputState) -> Unit,
-) {
-    if (frames.isEmpty()) return
-    val passLength = frames.last().atMillis + GAMEPAD_MACRO_LOOP_GAP_MILLIS
-    var passStart = clock()
-    while (true) {
-        for (frame in frames) {
-            waitUntil(passStart + frame.atMillis)
-            emit(frame.state)
-        }
-        if (!loop) return
-        // If playback fell behind (a long pause), restart from now instead of rushing.
-        passStart = maxOf(passStart + passLength, clock())
-    }
-}
-
-/** First free on-screen macro button, or null when all are taken. */
-internal fun firstFreeGamepadMacroSlot(macros: List<GamepadMacro>): Int? {
-    val used = macros.mapNotNullTo(HashSet()) { it.slot }
-    return (0 until GAMEPAD_MACRO_SLOT_COUNT).firstOrNull { it !in used }
-}
-
-/** Gives [slot] to the macro with [id]; whichever macro held that slot loses it. */
-internal fun assignGamepadMacroSlot(
-    macros: List<GamepadMacro>,
-    id: String,
-    slot: Int?,
-): List<GamepadMacro> = macros.map { macro ->
-    when {
-        macro.id == id -> macro.copy(slot = slot)
-        slot != null && macro.slot == slot -> macro.copy(slot = null)
-        else -> macro
-    }
-}
-
-/** "Macro 1", "Macro 2"... using the first number whose name is not taken yet. */
-internal fun nextGamepadMacroName(existingNames: Collection<String>, format: (Int) -> String): String {
-    val taken = existingNames.mapTo(HashSet()) { it.trim().lowercase() }
-    var number = 1
-    while (format(number).trim().lowercase() in taken) number++
-    return format(number)
-}
-
-internal fun cleanGamepadMacroName(name: String): String =
-    name.replace(Regex("\\s+"), " ").trim().take(GAMEPAD_MACRO_MAX_NAME_LENGTH)
-
-/** Recording timer text, "0:07". */
-internal fun formatGamepadMacroClock(millis: Long): String {
-    val seconds = (millis / 1000L).coerceAtLeast(0L)
-    return "%d:%02d".format(java.util.Locale.ROOT, seconds / 60, seconds % 60)
-}
+) = playMacroTimeline(frames, GamepadMacroFrame::atMillis, loop, clock, waitUntil) { emit(it.state) }
 
 // ── Storage format ──
-// One header line, then one line per macro:
-//   id <TAB> url-encoded name <TAB> loop (0/1) <TAB> slot (- for none) <TAB> frames
-// Frames are separated by ';' as "delta ms,buttons,dpad" with ",lx,ly,rx,ry" added
-// only when a stick is off centre. Stick values are stored as thousandths.
+// One header line, then one line per macro (see encodeMacroLine) whose body holds the
+// frames, separated by ';' as "delta ms,buttons,dpad" with ",lx,ly,rx,ry" added only
+// when a stick is off centre. Stick values are stored as thousandths.
 
 internal fun encodeGamepadMacros(macros: List<GamepadMacro>): String = buildString {
     append(CODEC_HEADER)
     for (macro in macros) {
-        append('\n')
-        append(macro.id.filter { it.isLetterOrDigit() || it == '-' })
-        append('\t')
-        append(URLEncoder.encode(macro.name, "UTF-8"))
-        append('\t')
-        append(if (macro.loop) '1' else '0')
-        append('\t')
-        append(macro.slot?.toString() ?: "-")
-        append('\t')
-        var previousAt = 0L
-        macro.frames.forEachIndexed { index, frame ->
-            if (index > 0) append(';')
-            val state = frame.state
-            append(frame.atMillis - previousAt).append(',')
-            append(state.buttons).append(',')
-            append(state.dpad)
-            if (state.leftStickActive || state.rightStickActive) {
-                for (value in floatArrayOf(state.leftX, state.leftY, state.rightX, state.rightY)) {
-                    append(',').append((value * STICK_STORAGE_SCALE).roundToInt())
+        val body = buildString {
+            var previousAt = 0L
+            macro.frames.forEachIndexed { index, frame ->
+                if (index > 0) append(';')
+                val state = frame.state
+                append(frame.atMillis - previousAt).append(',')
+                append(state.buttons).append(',')
+                append(state.dpad)
+                if (state.leftStickActive || state.rightStickActive) {
+                    for (value in floatArrayOf(state.leftX, state.leftY, state.rightX, state.rightY)) {
+                        append(',').append((value * STICK_STORAGE_SCALE).roundToInt())
+                    }
                 }
+                previousAt = frame.atMillis
             }
-            previousAt = frame.atMillis
         }
+        append('\n').append(encodeMacroLine(macro, body))
     }
 }
 
 /** Reads macros written by [encodeGamepadMacros]. Damaged lines are skipped, never fatal. */
-internal fun decodeGamepadMacros(encoded: String?): List<GamepadMacro> {
-    if (encoded.isNullOrBlank()) return emptyList()
-    val lines = encoded.split('\n')
-    if (lines.first().trim() != CODEC_HEADER) return emptyList()
-    val usedSlots = HashSet<Int>()
-    val usedIds = HashSet<String>()
-    return lines.drop(1).mapNotNull { line ->
-        decodeGamepadMacroLine(line)?.let { macro ->
-            if (!usedIds.add(macro.id)) return@let null
-            if (macro.slot != null && !usedSlots.add(macro.slot)) macro.copy(slot = null) else macro
-        }
-    }.take(GAMEPAD_MACRO_MAX_COUNT)
-}
+internal fun decodeGamepadMacros(encoded: String?): List<GamepadMacro> =
+    decodeMacroLines(encoded, CODEC_HEADER, ::decodeGamepadMacroFields) { it.copy(slot = null) }
 
-private fun decodeGamepadMacroLine(line: String): GamepadMacro? = runCatching {
-    val fields = line.split('\t')
-    if (fields.size != 5) return null
-    val id = fields[0].takeIf { it.isNotEmpty() } ?: return null
-    val name = cleanGamepadMacroName(URLDecoder.decode(fields[1], "UTF-8"))
-    val loop = fields[2] == "1"
-    val slot = fields[3].toIntOrNull()?.takeIf { it in 0 until GAMEPAD_MACRO_SLOT_COUNT }
+private fun decodeGamepadMacroFields(fields: MacroLineFields): GamepadMacro {
     var at = 0L
-    val frames = fields[4].split(';').take(GAMEPAD_MACRO_MAX_FRAMES + 1).map { token ->
+    val frames = fields.body.split(';').take(GAMEPAD_MACRO_MAX_FRAMES + 1).map { token ->
         val parts = token.split(',')
         require(parts.size == 3 || parts.size == 7)
         val delta = parts[0].toLong()
@@ -356,11 +265,11 @@ private fun decodeGamepadMacroLine(line: String): GamepadMacro? = runCatching {
     // Recordings always end released; repair one that does not so playback cannot stick.
     val safeFrames = if (frames.last().state.isNeutral) frames
     else frames + GamepadMacroFrame(frames.last().atMillis + GAMEPAD_MACRO_STICK_SPACING_MILLIS, GamepadInputState.NEUTRAL)
-    GamepadMacro(
-        id = id,
-        name = name.ifEmpty { id.take(8) },
+    return GamepadMacro(
+        id = fields.id,
+        name = fields.name,
         frames = safeFrames,
-        loop = loop,
-        slot = slot,
+        loop = fields.loop,
+        slot = fields.slot,
     )
-}.getOrNull()
+}

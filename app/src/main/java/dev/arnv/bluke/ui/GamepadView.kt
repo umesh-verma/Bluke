@@ -510,7 +510,6 @@ fun GamepadView(
     var macroOutput by remember { mutableStateOf<GamepadInputState?>(null) }
     var playingMacroId by remember { mutableStateOf<String?>(null) }
     var macroPlaybackJob by remember { mutableStateOf<Job?>(null) }
-    var showMacroMenu by remember { mutableStateOf(false) }
 
     val liveGamepadState = {
         GamepadInputState(buttonMask, dpadMask, leftStickX, leftStickY, rightStickX, rightStickY)
@@ -538,7 +537,7 @@ fun GamepadView(
                     context,
                     resourceContext.getString(
                         R.string.ui_macro_recording_stopped_at_the_d_second_limit,
-                        (GAMEPAD_MACRO_MAX_DURATION_MILLIS / 1000L).toInt()
+                        (MACRO_MAX_DURATION_MILLIS / 1000L).toInt()
                     ),
                     Toast.LENGTH_SHORT
                 ).show()
@@ -666,9 +665,8 @@ fun GamepadView(
         triggerVibration(20)
     }
     val startMacroRecording = {
-        showMacroMenu = false
         stopMacroPlayback()
-        if (savedMacros.size >= GAMEPAD_MACRO_MAX_COUNT) {
+        if (savedMacros.size >= MACRO_MAX_COUNT) {
             Toast.makeText(context, resourceContext.getString(R.string.ui_macro_limit_reached), Toast.LENGTH_SHORT).show()
         } else {
             macroRecorder.start()
@@ -715,80 +713,40 @@ fun GamepadView(
     }
 
     pendingMacroFrames?.let { frames ->
-        val defaultMacroName = nextGamepadMacroName(savedMacros.map { it.name }) { number ->
-            resourceContext.getString(R.string.ui_macro_default_name, number)
-        }
-        var macroName by remember(frames) { mutableStateOf(defaultMacroName) }
-        var addToController by remember(frames) { mutableStateOf(true) }
-        val freeSlot = firstFreeGamepadMacroSlot(savedMacros)
-        AlertDialog(
-            // Keep the recording unless Discard is chosen explicitly.
-            onDismissRequest = {},
-            properties = androidx.compose.ui.window.DialogProperties(dismissOnClickOutside = false),
-            title = { Text(stringResource(R.string.ui_save_macro)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(
-                        text = gamepadMacroSummary(resourceContext, GamepadMacro("", "", frames), showPresses = true),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    OutlinedTextField(
-                        value = macroName,
-                        onValueChange = { macroName = it.take(GAMEPAD_MACRO_MAX_NAME_LENGTH) },
-                        label = { Text(stringResource(R.string.ui_macro_name)) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth().testTag("macro_name_field"),
-                    )
-                    if (freeSlot != null) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(8.dp))
-                                .clickable { addToController = !addToController },
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Checkbox(checked = addToController, onCheckedChange = { addToController = it })
-                            Text(
-                                stringResource(
-                                    R.string.ui_show_on_the_controller_as_s,
-                                    gamepadMacroSlotLabel(resourceContext, freeSlot)
-                                )
-                            )
-                        }
+        val freeSlot = firstFreeMacroSlot(savedMacros)
+        SaveMacroDialog(
+            summary = macroSummary(
+                resourceContext,
+                GamepadMacro("", "", frames),
+                showPresses = true,
+                slotLabel = { slot -> gamepadMacroSlotLabel(resourceContext, slot) }
+            ),
+            defaultName = nextMacroName(savedMacros.map { it.name }) { number ->
+                resourceContext.getString(R.string.ui_macro_default_name, number)
+            },
+            slotOffer = freeSlot?.let { slot ->
+                resourceContext.getString(
+                    R.string.ui_show_on_the_controller_as_s,
+                    gamepadMacroSlotLabel(resourceContext, slot)
+                )
+            },
+            onSave = { name, useSlot ->
+                val macro = GamepadMacro(id = UUID.randomUUID().toString(), name = name, frames = frames)
+                scope.launch {
+                    macroRepository.update { current ->
+                        if (current.size >= MACRO_MAX_COUNT) current
+                        else current + macro.copy(slot = if (useSlot) firstFreeMacroSlot(current) else null)
                     }
                 }
+                pendingMacroFrames = null
+                triggerVibration(30)
             },
-            confirmButton = {
-                TextButton(
-                    enabled = cleanGamepadMacroName(macroName).isNotEmpty(),
-                    onClick = {
-                        val macro = GamepadMacro(
-                            id = UUID.randomUUID().toString(),
-                            name = cleanGamepadMacroName(macroName),
-                            frames = frames,
-                        )
-                        val pin = addToController
-                        scope.launch {
-                            macroRepository.update { current ->
-                                if (current.size >= GAMEPAD_MACRO_MAX_COUNT) current
-                                else current + macro.copy(slot = if (pin) firstFreeGamepadMacroSlot(current) else null)
-                            }
-                        }
-                        pendingMacroFrames = null
-                        triggerVibration(30)
-                    },
-                    modifier = Modifier.testTag("save_macro_btn"),
-                ) { Text(stringResource(R.string.ui_save)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingMacroFrames = null }) { Text(stringResource(R.string.ui_discard)) }
-            },
+            onDiscard = { pendingMacroFrames = null },
         )
     }
 
     // On-screen macro buttons (M1-M4), shown once a macro is assigned to one of them.
-    val pinnedMacros = (0 until GAMEPAD_MACRO_SLOT_COUNT).mapNotNull { slot ->
+    val pinnedMacros = (0 until MACRO_SLOT_COUNT).mapNotNull { slot ->
         savedMacros.firstOrNull { it.slot == slot }
     }
     val macroBar: @Composable () -> Unit = {
@@ -902,134 +860,28 @@ fun GamepadView(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     // Macros: tap to record or play, tap again to stop; hold for macro settings.
-                    Box {
-                        val playingMacro = savedMacros.firstOrNull { it.id == playingMacroId }
-                        Row(
-                            modifier = Modifier
-                                .height(28.dp)
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(
-                                    when {
-                                        isRecordingMacro -> Color(0xFFE53935).copy(alpha = 0.85f)
-                                        playingMacroId != null -> Color(0xFFFFB300).copy(alpha = 0.45f)
-                                        else -> Color.White.copy(alpha = 0.15f)
-                                    }
-                                )
-                                .combinedClickable(
-                                    enabled = !modeSwitchBusy,
-                                    onClickLabel = when {
-                                        isRecordingMacro -> resourceContext.getString(R.string.ui_stop_recording)
-                                        playingMacroId != null -> resourceContext.getString(R.string.ui_stop_macro)
-                                        else -> resourceContext.getString(R.string.ui_macros)
-                                    },
-                                    onLongClickLabel = resourceContext.getString(R.string.ui_manage_macros),
-                                    onClick = {
-                                        when {
-                                            isRecordingMacro -> {
-                                                finishMacroRecording(false, false)
-                                                triggerVibration(30)
-                                            }
-                                            playingMacroId != null -> {
-                                                stopMacroPlayback()
-                                                triggerVibration(15)
-                                            }
-                                            else -> showMacroMenu = true
-                                        }
-                                    },
-                                    onLongClick = {
-                                        context.startActivity(Intent(context, ControllerSettingsActivity::class.java))
-                                    },
-                                )
-                                .padding(horizontal = 8.dp)
-                                .testTag("gamepad_macro_btn"),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Icon(
-                                imageVector = when {
-                                    isRecordingMacro -> Icons.Default.FiberManualRecord
-                                    playingMacroId != null -> Icons.Default.Stop
-                                    else -> Icons.Default.Bolt
-                                },
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(11.dp)
-                            )
-                            Text(
-                                text = when {
-                                    isRecordingMacro -> stringResource(R.string.ui_rec_s, formatGamepadMacroClock(macroRecordedMillis))
-                                    playingMacro != null -> playingMacro.name
-                                    else -> stringResource(R.string.ui_macros)
-                                },
-                                color = Color.White,
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.widthIn(max = 96.dp)
-                            )
-                        }
-                        DropdownMenu(
-                            expanded = showMacroMenu,
-                            onDismissRequest = { showMacroMenu = false },
-                            modifier = Modifier.testTag("gamepad_macro_menu")
-                        ) {
-                            val canRecord = savedMacros.size < GAMEPAD_MACRO_MAX_COUNT
-                            DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        if (canRecord) stringResource(R.string.ui_record_macro)
-                                        else stringResource(R.string.ui_macro_limit_reached)
-                                    )
-                                },
-                                leadingIcon = { Icon(Icons.Default.FiberManualRecord, null, tint = Color(0xFFE53935)) },
-                                enabled = canRecord,
-                                onClick = startMacroRecording,
-                                modifier = Modifier.testTag("record_macro_item"),
-                            )
-                            HorizontalDivider()
-                            if (savedMacros.isEmpty()) {
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.ui_no_macros_yet)) },
-                                    enabled = false,
-                                    onClick = {},
-                                )
-                            }
-                            savedMacros.forEach { macro ->
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            macro.name,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.widthIn(max = 180.dp)
-                                        )
-                                    },
-                                    leadingIcon = { Icon(Icons.Default.PlayArrow, null) },
-                                    trailingIcon = {
-                                        Text(
-                                            gamepadMacroSummary(resourceContext, macro, showPresses = false),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    },
-                                    onClick = {
-                                        showMacroMenu = false
-                                        triggerMacro(macro)
-                                    },
-                                )
-                            }
-                            HorizontalDivider()
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.ui_manage_macros)) },
-                                leadingIcon = { Icon(Icons.Default.Settings, null) },
-                                onClick = {
-                                    showMacroMenu = false
-                                    context.startActivity(Intent(context, ControllerSettingsActivity::class.java))
-                                },
-                            )
-                        }
-                    }
+                    MacroToolbarButton(
+                        macros = savedMacros,
+                        isRecording = isRecordingMacro,
+                        recordedMillis = macroRecordedMillis,
+                        playingMacroId = playingMacroId,
+                        slotLabel = { slot -> gamepadMacroSlotLabel(resourceContext, slot) },
+                        onRecord = startMacroRecording,
+                        onStopRecording = {
+                            finishMacroRecording(false, false)
+                            triggerVibration(30)
+                        },
+                        onStopPlayback = {
+                            stopMacroPlayback()
+                            triggerVibration(15)
+                        },
+                        onPlay = triggerMacro,
+                        onManage = {
+                            context.startActivity(Intent(context, ControllerSettingsActivity::class.java))
+                        },
+                        enabled = !modeSwitchBusy,
+                        modifier = Modifier.testTag("gamepad_macro_btn"),
+                    )
 
                     // Output profile selector. All profiles share one descriptor, so
                     // Native, Android and Web switch live without HID re-registration.

@@ -83,12 +83,12 @@ class GamepadMacroTest {
     fun recordingReportsFullAtTheTimeLimit() {
         recorder.start()
         assertTrue(recorder.capture(press(buttons = 1)))
-        now += GAMEPAD_MACRO_MAX_DURATION_MILLIS
+        now += MACRO_MAX_DURATION_MILLIS
         assertTrue(recorder.isFull)
         assertFalse(recorder.capture(GamepadInputState.NEUTRAL))
 
         val frames = recorder.stop()
-        assertEquals(GAMEPAD_MACRO_MAX_DURATION_MILLIS, frames.last().atMillis)
+        assertEquals(MACRO_MAX_DURATION_MILLIS, frames.last().atMillis)
         assertTrue(frames.last().state.isNeutral)
     }
 
@@ -164,7 +164,7 @@ class GamepadMacroTest {
             } catch (_: StopPlayback) {
             }
         }
-        val pass = 100L + GAMEPAD_MACRO_LOOP_GAP_MILLIS
+        val pass = 100L + MACRO_LOOP_GAP_MILLIS
         assertEquals(0L, pressTimes[0])
         assertEquals(pass, pressTimes[1])
         // The stall hit right after the second press. The next pass starts as soon as the app
@@ -201,7 +201,7 @@ class GamepadMacroTest {
 
         val decoded = decodeGamepadMacros(encodeGamepadMacros(macros))
 
-        assertEquals(macros.map { it.copy(name = cleanGamepadMacroName(it.name)) }, decoded)
+        assertEquals(macros.map { it.copy(name = cleanMacroName(it.name)) }, decoded)
         assertEquals("Hadouken ↓↘→ + P 100%", decoded[0].name)
     }
 
@@ -232,15 +232,15 @@ class GamepadMacroTest {
         fun macro(id: String, slot: Int?) = GamepadMacro(id, id, emptyList(), slot = slot)
         val macros = listOf(macro("a", 0), macro("b", 1), macro("c", null))
 
-        assertEquals(2, firstFreeGamepadMacroSlot(macros))
-        assertNull(firstFreeGamepadMacroSlot((0 until GAMEPAD_MACRO_SLOT_COUNT).map { macro("m$it", it) }))
+        assertEquals(2, firstFreeMacroSlot(macros))
+        assertNull(firstFreeMacroSlot((0 until MACRO_SLOT_COUNT).map { macro("m$it", it) }))
 
-        val moved = assignGamepadMacroSlot(macros, "c", 0)
+        val moved = assignMacroSlot(macros, "c", 0) { m, s -> m.copy(slot = s) }
         assertEquals(listOf(null, 1, 0), moved.map { it.slot })
-        assertEquals(listOf(null, 1, null), assignGamepadMacroSlot(moved, "c", null).map { it.slot })
+        assertEquals(listOf(null, 1, null), assignMacroSlot(moved, "c", null) { m, s -> m.copy(slot = s) }.map { it.slot })
 
-        assertEquals("Macro 3", nextGamepadMacroName(listOf("Macro 1", " macro 2 ", "Combo")) { "Macro $it" })
-        assertEquals("A b", cleanGamepadMacroName("  A \n  b "))
+        assertEquals("Macro 3", nextMacroName(listOf("Macro 1", " macro 2 ", "Combo")) { "Macro $it" })
+        assertEquals("A b", cleanMacroName("  A \n  b "))
 
         val frames = listOf(
             GamepadMacroFrame(0, GamepadInputState(buttons = 0b011, dpad = 0x01)),
@@ -250,7 +250,7 @@ class GamepadMacroTest {
         )
         assertEquals(5, gamepadMacroPressCount(frames))
 
-        assertEquals("0:07", formatGamepadMacroClock(7_900))
-        assertEquals("1:05", formatGamepadMacroClock(65_000))
+        assertEquals("0:07", formatMacroClock(7_900))
+        assertEquals("1:05", formatMacroClock(65_000))
     }
 }

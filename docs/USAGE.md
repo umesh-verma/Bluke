@@ -49,6 +49,15 @@ An authentic mechanical typing surface featuring tactile haptics, realistic acou
 - **In-Place Fn Shortcuts:** Holding the **Fn** key transforms F1–F12 keys into media and presentation controls right on the keycaps.
 - **Switch Acoustics:** Turn typing sounds on/off or cycle between 12 mechanical switch profiles directly from the toolbar.
 
+#### Keyboard Macros
+Record a run of keystrokes once and replay it with one tap: a shortcut sequence, a game key combo, a block of text you type often.
+
+- **Record:** Tap **Macros** in the keyboard toolbar and choose **Record macro**. Type on the keyboard; every key press and release is captured with its timing, modifiers included. Recording starts at your first key, so there is no need to rush. Tap the red **REC** button to finish, name the macro and save it. A recording can be up to 60 seconds long.
+- **Play:** Pick a macro from the **Macros** menu. Tap the toolbar button again to stop early. You can keep typing while a macro plays; the keys it holds are shown pressed on the keyboard.
+- **Fn shortcuts:** When saving, tick *Play with Fn+1* to give the macro the next free shortcut. Then hold **Fn** and press **1-4** to play it; the key shows the macro's name while Fn is held. Every layout except Classic 75% has an Fn key.
+- **Manage:** Hold the **Macros** button, or open **Settings > Keyboard**, to rename a macro, turn on **Loop**, change or remove its Fn shortcut, or delete it.
+- Playback stops when you leave the keyboard, Bluke goes to the background or the host disconnects, and always ends with every key released.
+
 ---
 
 ### Precision Touchpad
@@ -131,6 +140,7 @@ Type on the computer with your phone's own keyboard app (Gboard, SwiftKey, and s
 * **Quick-Cycle Choices:** Pick which layouts, themes, sounds, and controller modes appear when tapping toolbar buttons.
 * **Behavior:** Turn on phone volume button forwarding, or enable the experimental *Keep audio on this phone* setting.
 * **Controller Settings:** Set your default gamepad mode, and rename, loop, reassign or delete controller macros.
+* **Keyboard Settings:** Rename, loop, reassign or delete keyboard macros, alongside the typing layout and lock key options.
 
 ### Support & Developer Options
 * Access in-app help, view open-source licenses, and test input response.
