@@ -511,4 +511,32 @@
     <string name="ui_typing_straight_into_the_host_as_1_s">正以 %1$s 布局直接输入主机</string>
     <string name="ui_composing_1_s">正在组合：%1$s</string>
     <string name="ui_sending_1_d_keystrokes_to_go">正在发送，剩余 %1$d 次按键</string>
+    <!-- Controller macros -->
+    <string name="ui_macros">宏</string>
+    <string name="ui_record_macro">录制宏</string>
+    <string name="ui_rec_s">录制 %1$s</string>
+    <string name="ui_stop_recording">停止录制</string>
+    <string name="ui_stop_macro">停止宏</string>
+    <string name="ui_manage_macros">管理宏</string>
+    <string name="ui_no_macros_yet">还没有宏</string>
+    <string name="ui_no_macros_yet_hint">在手柄界面点按“宏”，选择“录制宏”并完成操作，结束时点按“录制”。</string>
+    <string name="ui_save_macro">保存宏</string>
+    <string name="ui_edit_macro">编辑宏</string>
+    <string name="ui_macro_name">名称</string>
+    <string name="ui_macro_default_name">宏 %1$d</string>
+    <string name="ui_discard">舍弃</string>
+    <string name="ui_show_on_the_controller_as_s">在手柄上显示为 %1$s</string>
+    <string name="ui_nothing_was_recorded">未录制到任何操作。录制时请按下按键或推动摇杆。</string>
+    <string name="ui_macro_limit_reached">宏数量已达上限</string>
+    <string name="ui_macro_recording_stopped_at_the_d_second_limit">已达到 %1$d 秒上限，录制已停止</string>
+    <string name="ui_loop">循环</string>
+    <string name="ui_loop_until_stopped">重复播放，直到再次点按</string>
+    <string name="ui_controller_button">手柄按键</string>
+    <string name="ui_moves_s_away_from_s">将 %1$s 从“%2$s”移走</string>
+    <string name="ui_play_macro_s">播放宏 %1$s</string>
+    <string name="ui_macro_duration_s">%1$s 秒</string>
+    <string name="ui_macro_slot_label">M%1$d</string>
+    <plurals name="ui_macro_presses">
+        <item quantity="other">%1$d 次按键</item>
+    </plurals>
 </resources>

@@ -511,4 +511,32 @@
     <string name="ui_typing_straight_into_the_host_as_1_s">正以 %1$s 配置直接輸入主機</string>
     <string name="ui_composing_1_s">正在組字：%1$s</string>
     <string name="ui_sending_1_d_keystrokes_to_go">正在傳送，剩餘 %1$d 次按鍵</string>
+    <!-- Controller macros -->
+    <string name="ui_macros">巨集</string>
+    <string name="ui_record_macro">錄製巨集</string>
+    <string name="ui_rec_s">錄製 %1$s</string>
+    <string name="ui_stop_recording">停止錄製</string>
+    <string name="ui_stop_macro">停止巨集</string>
+    <string name="ui_manage_macros">管理巨集</string>
+    <string name="ui_no_macros_yet">尚無巨集</string>
+    <string name="ui_no_macros_yet_hint">在手把畫面點按「巨集」，選擇「錄製巨集」並完成操作，結束時點按「錄製」。</string>
+    <string name="ui_save_macro">儲存巨集</string>
+    <string name="ui_edit_macro">編輯巨集</string>
+    <string name="ui_macro_name">名稱</string>
+    <string name="ui_macro_default_name">巨集 %1$d</string>
+    <string name="ui_discard">捨棄</string>
+    <string name="ui_show_on_the_controller_as_s">在手把上顯示為 %1$s</string>
+    <string name="ui_nothing_was_recorded">未錄製到任何操作。錄製時請按下按鍵或推動搖桿。</string>
+    <string name="ui_macro_limit_reached">巨集數量已達上限</string>
+    <string name="ui_macro_recording_stopped_at_the_d_second_limit">已達 %1$d 秒上限，錄製已停止</string>
+    <string name="ui_loop">循環</string>
+    <string name="ui_loop_until_stopped">重複播放，直到再次點按</string>
+    <string name="ui_controller_button">手把按鍵</string>
+    <string name="ui_moves_s_away_from_s">將 %1$s 從「%2$s」移走</string>
+    <string name="ui_play_macro_s">播放巨集 %1$s</string>
+    <string name="ui_macro_duration_s">%1$s 秒</string>
+    <string name="ui_macro_slot_label">M%1$d</string>
+    <plurals name="ui_macro_presses">
+        <item quantity="other">%1$d 次按鍵</item>
+    </plurals>
 </resources>

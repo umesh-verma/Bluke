@@ -32,6 +32,8 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import dev.arnv.bluke.bluetooth.GAMEPAD_DPAD_MODE_PREFERENCE
 import dev.arnv.bluke.bluetooth.GamepadDpadOutputMode
+import dev.arnv.bluke.data.MacroRepository
+import dev.arnv.bluke.ui.GamepadMacroSettingsSection
 import dev.arnv.bluke.ui.SettingsCardGroup
 import dev.arnv.bluke.ui.SettingsItemData
 import dev.arnv.bluke.ui.theme.MyApplicationTheme
@@ -48,6 +50,7 @@ class ControllerSettingsActivity : BlukeActivity() {
                     mutableStateOf(GamepadDpadOutputMode.fromPreference(preferences.getString(GAMEPAD_DPAD_MODE_PREFERENCE, null)))
                 }
                 var showDialog by remember { mutableStateOf(false) }
+                val macroRepository = remember { MacroRepository(applicationContext) }
                 val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
                 Scaffold(
                     modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -77,6 +80,8 @@ class ControllerSettingsActivity : BlukeActivity() {
                                 ),
                             ),
                         )
+                        GamepadMacroSettingsSection(macroRepository)
+                        Spacer(Modifier.height(24.dp))
                     }
                 }
                 if (showDialog) {
