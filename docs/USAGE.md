@@ -52,7 +52,7 @@ An authentic mechanical typing surface featuring tactile haptics, realistic acou
 #### Keyboard Macros
 Record a run of keystrokes once and replay it with one tap: a shortcut sequence, a game key combo, a block of text you type often.
 
-- **Record:** Tap **Macros** in the keyboard toolbar and choose **Record macro**. Type on the keyboard; every key press and release is captured with its timing, modifiers included. Recording starts at your first key, so there is no need to rush. Tap the red **REC** button to finish, name the macro and save it. A recording can be up to 60 seconds long.
+- **Record:** Tap **Macros** in the keyboard toolbar and choose **Record macro**. Type on the keyboard; every key press and release is captured with its timing, modifiers included. Recording starts at your first key, so there is no need to rush. Tap the red **REC** button to finish, name the macro and save it. There is no time limit: a recording only stops on its own once it is full, after about 1,000 key presses.
 - **Play:** Pick a macro from the **Macros** menu. Tap the toolbar button again to stop early. You can keep typing while a macro plays; the keys it holds are shown pressed on the keyboard.
 - **Fn shortcuts:** When saving, tick *Play with Fn+1* to give the macro the next free shortcut. Then hold **Fn** and press **1-4** to play it; the key shows the macro's name while Fn is held. Every layout except Classic 75% has an Fn key.
 - **Manage:** Hold the **Macros** button, or open **Settings > Keyboard**, to rename a macro, turn on **Loop**, change or remove its Fn shortcut, or delete it.
@@ -92,7 +92,7 @@ Bluke includes **three controller profiles** that switch instantly without disco
 #### Macros
 Record a sequence of controller inputs once and replay it with a single tap: a fighting-game combo, a menu sequence, a repeated farming route.
 
-- **Record:** Tap **Macros** in the controller toolbar and choose **Record macro**. Play the moves; buttons, D-pad and both sticks are captured with their exact timing. Recording starts at your first input, so there is no need to rush. Tap the red **REC** button to finish, name the macro and save it. A recording can be up to 60 seconds long.
+- **Record:** Tap **Macros** in the controller toolbar and choose **Record macro**. Play the moves; buttons, D-pad and both sticks are captured with their exact timing. Recording starts at your first input, so there is no need to rush. Tap the red **REC** button to finish, name the macro and save it. There is no time limit: a recording only stops on its own once it is full, after about 45 seconds of nonstop stick movement or about 1,500 button presses.
 - **Play:** Pick a macro from the **Macros** menu, or tap its **M1-M4** button on the controller. Tap the toolbar button (or the macro button) again to stop early. You can keep playing while a macro runs: its buttons are added to yours, and it only takes over a stick or the D-pad while it is moving it.
 - **Controller buttons:** When saving, tick *Show on the controller* to give the macro the next free M1-M4 button. In **Edit layout** the macro buttons can be moved and resized like the rest of the controller.
 - **Manage:** Hold the **Macros** button, or open **Settings > Controller**, to rename a macro, turn on **Loop** (repeat until you tap it again), change or remove its controller button, or delete it.

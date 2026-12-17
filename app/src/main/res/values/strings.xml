@@ -528,7 +528,7 @@
     <string name="ui_show_on_the_controller_as_s">Show on the controller as %1$s</string>
     <string name="ui_nothing_was_recorded">Nothing was recorded. Press buttons or move a stick while recording.</string>
     <string name="ui_macro_limit_reached">Macro limit reached</string>
-    <string name="ui_macro_recording_stopped_at_the_d_second_limit">Recording stopped at the %1$d-second limit</string>
+    <string name="ui_macro_recording_full">Recording stopped because the macro is full</string>
     <string name="ui_loop">Loop</string>
     <string name="ui_loop_until_stopped">Repeat until you tap it again</string>
     <string name="ui_controller_button">Controller button</string>

@@ -15,7 +15,7 @@ internal const val GAMEPAD_MACRO_MAX_FRAMES = 3_000
 /**
  * Stick-only changes closer together than this are folded into one frame. Sticks
  * report on every touch event; ~60 updates a second is plenty for playback and
- * keeps a minute of stick movement small enough to store.
+ * keeps long stick recordings small enough to store.
  */
 internal const val GAMEPAD_MACRO_STICK_SPACING_MILLIS = 16L
 
@@ -116,13 +116,13 @@ internal class GamepadMacroRecorder(private val clock: () -> Long) {
     /** Milliseconds recorded since the first input; 0 until something is pressed. */
     fun elapsedMillis(): Long = originAt?.let { (clock() - it).coerceAtLeast(0L) } ?: 0L
 
+    /** Recordings have no time limit; they stop only when they hold as many frames as can be stored. */
     val isFull: Boolean
-        get() = frames.size >= GAMEPAD_MACRO_MAX_FRAMES ||
-            elapsedMillis() >= MACRO_MAX_DURATION_MILLIS
+        get() = frames.size >= GAMEPAD_MACRO_MAX_FRAMES
 
     /**
      * Adds the controller's current state. Returns false when the recording has hit
-     * its length or size limit and should be stopped.
+     * its size limit and should be stopped.
      */
     fun capture(state: GamepadInputState): Boolean {
         if (!isRecording) return false
@@ -155,7 +155,7 @@ internal class GamepadMacroRecorder(private val clock: () -> Long) {
         if (!isRecording) return emptyList()
         isRecording = false
         val origin = originAt ?: return emptyList()
-        val stoppedAt = (clock() - origin).coerceIn(0L, MACRO_MAX_DURATION_MILLIS)
+        val stoppedAt = (clock() - origin).coerceAtLeast(0L)
         val result = normalizeGamepadMacroFrames(frames, stoppedAt)
         frames.clear()
         originAt = null

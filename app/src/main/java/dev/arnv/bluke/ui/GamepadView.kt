@@ -535,10 +535,7 @@ fun GamepadView(
             if (reachedLimit) {
                 Toast.makeText(
                     context,
-                    resourceContext.getString(
-                        R.string.ui_macro_recording_stopped_at_the_d_second_limit,
-                        (MACRO_MAX_DURATION_MILLIS / 1000L).toInt()
-                    ),
+                    resourceContext.getString(R.string.ui_macro_recording_full),
                     Toast.LENGTH_SHORT
                 ).show()
             }

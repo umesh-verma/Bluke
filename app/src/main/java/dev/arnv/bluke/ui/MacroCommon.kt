@@ -9,7 +9,6 @@ import java.util.Locale
 /** Quick-play slots M1-M4: on-screen buttons on the controller, Fn+1-4 on the keyboard. */
 internal const val MACRO_SLOT_COUNT = 4
 internal const val MACRO_MAX_COUNT = 16
-internal const val MACRO_MAX_DURATION_MILLIS = 60_000L
 internal const val MACRO_MAX_NAME_LENGTH = 32
 
 /**

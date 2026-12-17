@@ -82,14 +82,25 @@ class KeyboardMacroTest {
     }
 
     @Test
-    fun recordingReportsFullAtTheTimeLimit() {
+    fun longPausesNeverEndARecordingOnlyTheSizeCapDoes() {
         recorder.start()
         assertTrue(recorder.capture(keyA, true))
-        now += MACRO_MAX_DURATION_MILLIS
-        assertFalse(recorder.capture(keyA, false))
+        now += 10 * 60_000L // ten idle minutes
+        assertTrue(recorder.capture(keyA, false))
+        assertFalse(recorder.isFull)
+
+        var down = true
+        while (recorder.capture(keyC, down)) {
+            down = !down
+            now += 10
+        }
+        assertTrue(recorder.isFull)
+        assertFalse(recorder.capture(keyV, true))
 
         val events = recorder.stop()
-        assertEquals(up(MACRO_MAX_DURATION_MILLIS, keyA), events.last())
+        assertEquals(up(600_000L, keyA), events[1])
+        assertTrue(events.size <= KEYBOARD_MACRO_MAX_EVENTS + 1)
+        assertFalse(events.last().pressed)
     }
 
     @Test

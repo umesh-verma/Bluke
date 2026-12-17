@@ -64,11 +64,12 @@ internal class KeyboardMacroRecorder(private val clock: () -> Long) {
     /** Milliseconds recorded since the first press; 0 until a key is pressed. */
     fun elapsedMillis(): Long = originAt?.let { (clock() - it).coerceAtLeast(0L) } ?: 0L
 
+    /** Recordings have no time limit; they stop only when they hold as many events as can be stored. */
     val isFull: Boolean
-        get() = events.size >= KEYBOARD_MACRO_MAX_EVENTS || elapsedMillis() >= MACRO_MAX_DURATION_MILLIS
+        get() = events.size >= KEYBOARD_MACRO_MAX_EVENTS
 
     /**
-     * Adds one key event. Returns false when the recording has hit its length or size
+     * Adds one key event. Returns false when the recording has hit its size
      * limit and should be stopped.
      */
     fun capture(keyCode: Int, pressed: Boolean): Boolean {
@@ -94,7 +95,7 @@ internal class KeyboardMacroRecorder(private val clock: () -> Long) {
         if (!isRecording) return emptyList()
         isRecording = false
         val origin = originAt ?: return emptyList()
-        val stoppedAt = (clock() - origin).coerceIn(0L, MACRO_MAX_DURATION_MILLIS)
+        val stoppedAt = (clock() - origin).coerceAtLeast(0L)
         val result = sanitizeKeyboardMacroEvents(events, stoppedAt)
         events.clear()
         held.clear()

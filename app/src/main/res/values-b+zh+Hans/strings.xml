@@ -528,7 +528,7 @@
     <string name="ui_show_on_the_controller_as_s">在手柄上显示为 %1$s</string>
     <string name="ui_nothing_was_recorded">未录制到任何操作。录制时请按下按键或推动摇杆。</string>
     <string name="ui_macro_limit_reached">宏数量已达上限</string>
-    <string name="ui_macro_recording_stopped_at_the_d_second_limit">已达到 %1$d 秒上限，录制已停止</string>
+    <string name="ui_macro_recording_full">宏已录满，录制已停止</string>
     <string name="ui_loop">循环</string>
     <string name="ui_loop_until_stopped">重复播放，直到再次点按</string>
     <string name="ui_controller_button">手柄按键</string>

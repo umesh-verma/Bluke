@@ -80,15 +80,24 @@ class GamepadMacroTest {
     }
 
     @Test
-    fun recordingReportsFullAtTheTimeLimit() {
+    fun longPausesNeverEndARecordingOnlyTheSizeCapDoes() {
         recorder.start()
         assertTrue(recorder.capture(press(buttons = 1)))
-        now += MACRO_MAX_DURATION_MILLIS
+        now += 10 * 60_000L // ten idle minutes
+        assertTrue(recorder.capture(GamepadInputState.NEUTRAL))
+        assertFalse(recorder.isFull)
+
+        var presses = 0
+        while (recorder.capture(press(buttons = if (presses % 2 == 0) 1 else 0))) {
+            presses++
+            now += 20
+        }
         assertTrue(recorder.isFull)
-        assertFalse(recorder.capture(GamepadInputState.NEUTRAL))
+        assertFalse(recorder.capture(press(buttons = 2)))
 
         val frames = recorder.stop()
-        assertEquals(MACRO_MAX_DURATION_MILLIS, frames.last().atMillis)
+        assertEquals(600_000L, frames[1].atMillis)
+        assertTrue(frames.size <= GAMEPAD_MACRO_MAX_FRAMES + 1)
         assertTrue(frames.last().state.isNeutral)
     }
 
